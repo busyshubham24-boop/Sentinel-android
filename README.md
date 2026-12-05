@@ -190,30 +190,7 @@ The application uses a custom native Android interface.
 - Android SDK Platform 36
 - Android Gradle Plugin 9.3.1
 - Compatible Gradle installation
-
-### Build
-
-Clone the repository:
-
-```bash
-git clone <repository-url>
-cd <repository-directory>
-```
-
-Build the release APK:
-
-```bash
-gradle assembleRelease
-```
-
-The output APK is generated at:
-
-```text
-app/build/outputs/apk/release/app-release.apk
-```
-
-The supplied source archive does not include a Gradle Wrapper.
-
+- 
 ## Permissions and Privacy
 
 Sentinel uses Android permissions for network access, VPN operation, application inspection, storage access, notifications, and background execution.
