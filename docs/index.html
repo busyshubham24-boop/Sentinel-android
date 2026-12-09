@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sentinel for Android — Rootless DNS Firewall, Security Scanner & APK Decompiler</title>
+  <meta name="description" content="Sentinel is an open-source, rootless Android security toolkit and local DNS firewall (VpnService) featuring ad & tracker blocking, device malware scanning, Safe Web auditing, and an on-device multi-DEX APK decompiler.">
+  <meta name="keywords" content="Sentinel Android, rootless Android firewall, local DNS firewall Android, VpnService ad blocker, Android APK decompiler, multi-DEX decompiler Android, Android malware scanner, open-source Android security">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://busyshubham24-boop.github.io/Sentinel-android/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Sentinel for Android">
+  <meta property="og:title" content="Sentinel for Android — Rootless DNS Firewall & Security Toolkit">
+  <meta property="og:description" content="Open-source rootless Android DNS firewall (IPv4/IPv6 VpnService), device security scanner, Safe Web website auditor, and on-device multi-DEX APK decompiler.">
+  <meta property="og:url" content="https://busyshubham24-boop.github.io/Sentinel-android/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Sentinel for Android">
+  <meta name="twitter:description" content="Rootless Android DNS firewall, malware & permission scanner, Safe Web auditor, and on-device APK/DEX decompiler.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Sentinel",
+    "alternateName": "Sentinel Android Firewall",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "Android 7.0+",
+    "softwareVersion": "3.1",
+    "description": "Open-source, rootless Android security toolkit combining a local dual-stack IPv4/IPv6 VpnService DNS firewall, per-app network policies, device malware and permission scanner, Safe Web TLS/header auditor, and an on-device multi-DEX APK decompiler.",
+    "url": "https://busyshubham24-boop.github.io/Sentinel-android/",
+    "downloadUrl": "https://github.com/busyshubham24-boop/Sentinel-android/releases/latest",
+    "codeRepository": "https://github.com/busyshubham24-boop/Sentinel-android",
+    "license": "https://opensource.org/licenses/MIT",
+    "author": {
+      "@type": "Person",
+      "name": "Shubham",
+      "url": "https://github.com/busyshubham24-boop"
+    },
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "featureList": [
+      "Rootless local dual-stack IPv4/IPv6 DNS firewall using Android VpnService in an isolated :vpn process",
+      "Ad, tracker, and malware domain blocking synced with URLhaus, Phishing.Database, and StevenBlack Hosts",
+      "Per-app network policies (Allow, Block All, Wi-Fi Only, Mobile Only, Background Restricted) and temporary permissions",
+      "Emergency network kill switch, live DNS query logging, DNS leak checker, and JSON backup/restore",
+      "On-device security scanner for sideloaded APKs, risky permission combinations, and malware endpoints",
+      "Safe Web website security auditor checking TLS, HTTPS redirects, HTTP security headers, and phishing indicators",
+      "On-device APK Inspector and multi-DEX decompiler (DEX versions 035-041) with binary AndroidManifest.xml decoder"
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Does Sentinel require root access on Android?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. Sentinel runs completely without root access by using Android's native VpnService API in an isolated :vpn process for local DNS and per-app network filtering."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Can Sentinel decompile Android APK files on-device?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Sentinel includes an integrated APK Inspector, AxmlDecoder for binary AndroidManifest.xml files, and a multi-DEX decompiler supporting DEX versions 035 through 041."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which threat intelligence feeds does Sentinel support?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Sentinel syncs locally maintained domain intelligence from URLhaus, Phishing.Database, and StevenBlack Hosts, alongside custom allow/block rules and wildcard domain filters."
+        }
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #080d0c;
+      --surface: #0f1716;
+      --card: #131f1d;
+      --border: #203430;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top center, #0f2922 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    a { color: #34d399; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1020px; margin: 0 auto; padding: 0 20px; }
+    header {
+      padding: 20px 0;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .brand { font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; color: var(--text); }
+    .brand span { color: var(--accent); }
+    nav { display: flex; gap: 18px; font-size: 0.92rem; }
+    nav a { color: var(--muted); }
+    nav a:hover { color: var(--text); text-decoration: none; }
+    .hero { padding: 68px 0 48px; text-align: center; }
+    .pill {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      line-height: 1.12;
+      letter-spacing: -0.03em;
+      max-width: 840px;
+      margin: 0 auto 18px;
+    }
+    .lead {
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 690px;
+      margin: 0 auto 28px;
+    }
+    .cta-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.96rem;
+      transition: transform 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); text-decoration: none; }
+    .btn-primary { background: var(--accent); color: #04130e; }
+    .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .specs {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px 22px;
+      margin-top: 26px;
+      color: var(--muted);
+      font-size: 0.86rem;
+    }
+    section { padding: 44px 0; }
+    h2 { font-size: 1.6rem; letter-spacing: -0.02em; margin-bottom: 18px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .card h3 { font-size: 1.05rem; margin-bottom: 8px; color: #fff; }
+    .card p { font-size: 0.93rem; color: var(--muted); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 0.93rem;
+    }
+    th, td { padding: 12px 16px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; width: 34%; background: rgba(255,255,255,0.02); }
+    tr:last-child th, tr:last-child td { border-bottom: none; }
+    .faq-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-bottom: 12px;
+    }
+    .faq-item h3 { font-size: 1rem; margin-bottom: 6px; }
+    .faq-item p { font-size: 0.93rem; color: var(--muted); }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 40px;
+      color: var(--muted);
+      font-size: 0.88rem;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">Sentinel<span>.</span></div>
+      <nav aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#specs">Specs</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/busyshubham24-boop/Sentinel-android">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="pill">Open Source • Rootless VpnService • Dual-Stack IPv4/IPv6</div>
+        <h1>Rootless Android DNS Firewall, Security Scanner & On-Device APK Decompiler</h1>
+        <p class="lead">
+          Sentinel combines local DNS-based ad & malware filtering, per-app network policies,
+          device permission auditing, Safe Web inspection, and an on-device multi-DEX APK
+          reverse-engineering engine — all without root access.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/busyshubham24-boop/Sentinel-android/releases/latest">
+            View Latest Release
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/busyshubham24-boop/Sentinel-android">
+            View Source on GitHub
+          </a>
+        </div>
+        <div class="specs">
+          <span>Android 7.0+ (API 24+)</span>
+          <span>•</span>
+          <span>Version 3.1 (Build 20)</span>
+          <span>•</span>
+          <span>No Root Required</span>
+          <span>•</span>
+          <span>MIT License</span>
+        </div>
+      </section>
+
+      <section id="features">
+        <h2>Complete On-Device Security Suite</h2>
+        <div class="grid">
+          <article class="card">
+            <h3>Local DNS Firewall (<code>:vpn</code> Process)</h3>
+            <p>Rootless IPv4/IPv6 DNS filtering via Android <code>VpnService</code> with custom allow/block wildcards, 5 DNS profiles (Normal, Privacy, Gaming, School, Strict Offline), live DNS query logs, and an emergency kill switch.</p>
+          </article>
+          <article class="card">
+            <h3>Per-App Policies & Automation</h3>
+            <p>Assign Allow, Block All, Wi-Fi Only, Mobile Only, Background Restricted, or expiring temporary permissions per app — plus scheduled & Wi-Fi SSID profile switching and JSON backup/restore.</p>
+          </article>
+          <article class="card">
+            <h3>Device Security Scanner</h3>
+            <p>Inspects installed and sideloaded apps, flags suspicious permission combinations, scans the Downloads directory, and matches domains against URLhaus, Phishing.Database, and StevenBlack Hosts.</p>
+          </article>
+          <article class="card">
+            <h3>Safe Web Website Auditor</h3>
+            <p>Audits TLS certificates, HTTPS redirects, HTTP security headers, DNS records, and open ports locally, integrated with VirusTotal, Google Safe Browsing, SSL Labs, URLScan.io, and OWASP.</p>
+          </article>
+          <article class="card">
+            <h3>APK Inspector & Multi-DEX Decompiler</h3>
+            <p>Decodes binary <code>AndroidManifest.xml</code> (<code>AxmlDecoder</code>), parses and decompiles multi-DEX archives (DEX <code>035</code>–<code>041</code>), inventories native <code>.so</code> libraries, and flags cleartext or TLS-bypass indicators.</p>
+          </article>
+          <article class="card">
+            <h3>Resilient Process Architecture</h3>
+            <p><code>BlockReachVpnService</code> runs in a dedicated <code>:vpn</code> process backed by <code>VpnWatchdogReceiver</code> to keep network filtering isolated from the UI and stable across modern Android versions.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="specs">
+        <h2>Technical Specifications</h2>
+        <table>
+          <tbody>
+            <tr><th>Package ID</th><td><code>sentinel.org</code></td></tr>
+            <tr><th>Version</th><td>3.1 (Build 20)</td></tr>
+            <tr><th>Language</th><td>Java (Java 11 compatibility)</td></tr>
+            <tr><th>Android Compatibility</th><td>Android 7.0+ (minSdk 24, targetSdk 34, compileSdk 36)</td></tr>
+            <tr><th>Network Filtering</th><td>Rootless Android <code>VpnService</code> (dual-stack IPv4 & IPv6)</td></tr>
+            <tr><th>Threat Feeds</th><td>URLhaus, Phishing.Database, StevenBlack Hosts</td></tr>
+            <tr><th>Source & License</th><td><a href="https://github.com/busyshubham24-boop/Sentinel-android">github.com/busyshubham24-boop/Sentinel-android</a> (MIT)</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="faq">
+        <h2>Frequently Asked Questions</h2>
+        <div class="faq-item">
+          <h3>Does Sentinel require root access?</h3>
+          <p>No. Sentinel uses Android's built-in <code>VpnService</code> API in an isolated <code>:vpn</code> process to enforce local DNS and per-app network rules without root.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Can Sentinel inspect and decompile APKs offline?</h3>
+          <p>Yes. Its APK Inspector, binary XML manifest decoder, and multi-DEX decompiler (versions 035–041) run locally on your device.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Can I back up my firewall rules and profiles?</h3>
+          <p>Yes. Sentinel supports full JSON configuration backup and restoration, alongside rule history and DNS audit logs.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Sentinel for Android — Rootless DNS Firewall & Security Toolkit</span>
+      <span><a href="https://github.com/busyshubham24-boop/Sentinel-android/releases">Releases</a> • <a href="https://github.com/busyshubham24-boop/Sentinel-android/blob/main/LICENSE">MIT License</a></span>
+    </footer>
+  </div>
+</body>
+</html>
