@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://busyshubham24-boop.github.io/Sentinel-android/sitemap.xml
