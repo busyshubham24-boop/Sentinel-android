@@ -1,0 +1,9 @@
+Sentinel is an open-source, rootless Android security toolkit combining a local dual-stack IPv4/IPv6 DNS firewall (VpnService), device security scanner, Safe Web website auditor, and an on-device multi-DEX APK decompiler.
+
+Key Features:
+- Rootless local DNS firewall running in an isolated :vpn process with ad, tracker, and malware domain blocking
+- 5 DNS profiles (Normal, Privacy, Gaming, School, Strict Offline), custom wildcard rules, live DNS query log, and emergency kill switch
+- Per-app network policies (Allow, Block All, Wi-Fi Only, Mobile Only, Background Restricted) with temporary expiring rules and JSON backup/restore
+- On-device security scanner for sideloaded APKs, risky permission combinations, and malware endpoints (URLhaus, Phishing.Database, StevenBlack)
+- Safe Web auditor for TLS certificates, HTTPS redirects, HTTP security headers, and phishing indicators
+- On-device APK Inspector with binary AndroidManifest.xml decoder and multi-DEX decompiler (DEX 035-041)
