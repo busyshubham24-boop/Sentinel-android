@@ -1,0 +1,2 @@
+- Improved :vpn process isolation and Android 16 stability
+- Full local DNS firewall, Safe Web auditor, device scanner, and multi-DEX APK decompiler
