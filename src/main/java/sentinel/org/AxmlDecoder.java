@@ -55,7 +55,7 @@ public final class AxmlDecoder {
             while (pos + 8 <= axml.length) {
                 int chunkType = bb.getInt(pos);
                 int chunkSize = bb.getInt(pos + 4);
-                if (chunkSize <= 0 || pos + chunkSize > axml.length) break;
+                if (chunkSize < 8 || chunkSize > axml.length - pos) break;
 
                 if ((chunkType & 0xFFFF) == 0x0001) {
                     strings = parseStringPool(axml, pos, chunkSize);
@@ -65,7 +65,7 @@ public final class AxmlDecoder {
                     String tagName = getStr(strings, nameIdx);
 
                     appendIndent(xml, indent);
-                    xml.append("<").append(tagName);
+                    xml.append("<").append(escapeXml(tagName));
 
                     String compName = "";
                     String compExported = "";
@@ -82,7 +82,7 @@ public final class AxmlDecoder {
 
                         xml.append("\n");
                         appendIndent(xml, indent + 1);
-                        xml.append(attrName).append("=\"").append(attrVal).append("\"");
+                        xml.append(escapeXml(attrName)).append("=\"").append(escapeXml(attrVal)).append("\"");
 
                         // Extract key structured metadata
                         if ("manifest".equals(tagName)) {
@@ -117,7 +117,7 @@ public final class AxmlDecoder {
                     int nameIdx = bb.getInt(pos + 20);
                     String tagName = getStr(strings, nameIdx);
                     appendIndent(xml, indent);
-                    xml.append("</").append(tagName).append(">\n");
+                    xml.append("</").append(escapeXml(tagName)).append(">\n");
                 }
 
                 pos += chunkSize;
@@ -157,7 +157,7 @@ public final class AxmlDecoder {
                     if ((byteLen & 0x80) != 0) {
                         byteLen = ((byteLen & 0x7F) << 8) | (buf[p++] & 0xFF);
                     }
-                    if (p >= 0 && byteLen >= 0 && p + byteLen <= buf.length) {
+                    if (p >= 0 && p <= buf.length && byteLen >= 0 && byteLen <= buf.length - p) {
                         out.add(new String(buf, p, byteLen, "UTF-8"));
                     } else {
                         out.add("");
@@ -171,7 +171,7 @@ public final class AxmlDecoder {
                         p += 2;
                     }
                     int byteLen = charLen * 2;
-                    if (p >= 0 && byteLen >= 0 && p + byteLen <= buf.length) {
+                    if (p >= 0 && p <= buf.length && byteLen >= 0 && byteLen <= buf.length - p) {
                         out.add(new String(buf, p, byteLen, "UTF-16LE"));
                     } else {
                         out.add("");
@@ -182,6 +182,23 @@ public final class AxmlDecoder {
             }
         }
         return out;
+    }
+
+    private static String escapeXml(String s) {
+        if (s == null || s.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '&': sb.append("&amp;"); break;
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&apos;"); break;
+                default: sb.append(c); break;
+            }
+        }
+        return sb.toString();
     }
 
     private static String formatAttrValue(List<String> strings, int rawIdx, int type, int data) {

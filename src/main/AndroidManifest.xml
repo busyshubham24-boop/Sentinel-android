@@ -32,11 +32,11 @@
         android:requestLegacyExternalStorage="true"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
-        android:usesCleartextTraffic="true">
+        android:usesCleartextTraffic="false">
 
         <!-- Suppress Android System WebView background telemetry & Safe Browsing binder services -->
         <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
-        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="true" />
 
         <!-- Main UI process (sentinel.org): hard-killed on background whenever WebView was loaded -->
         <activity
