@@ -213,7 +213,21 @@ public final class SecurityScanEngine {
                     "Excessive subdomains are sometimes used to disguise the real root domain.",
                     "Confirm the rightmost two domain labels belong to the organization you expect."));
         }
-        if (urlStr.contains("@")) {
+        boolean hasUserInfoAt = false;
+        try {
+            java.net.URI parsed = new java.net.URI(urlStr);
+            hasUserInfoAt = parsed.getRawUserInfo() != null && !parsed.getRawUserInfo().isEmpty();
+        } catch (Throwable ignored) {
+            int schemeIdx = urlStr.indexOf("://");
+            int authStart = schemeIdx >= 0 ? schemeIdx + 3 : 0;
+            int pathStart = urlStr.indexOf('/', authStart);
+            int queryStart = urlStr.indexOf('?', authStart);
+            int authEnd = urlStr.length();
+            if (pathStart >= 0 && pathStart < authEnd) authEnd = pathStart;
+            if (queryStart >= 0 && queryStart < authEnd) authEnd = queryStart;
+            hasUserInfoAt = urlStr.substring(authStart, authEnd).contains("@");
+        }
+        if (hasUserInfoAt) {
             penalty += 20;
             out.add(new Finding(Severity.HIGH, "Phishing", "URL contains '@' credential/spoofing syntax",
                     "Browsers ignore text before '@' in URLs, a classic technique for hiding the real destination.",
@@ -234,6 +248,9 @@ public final class SecurityScanEngine {
             socket = (SSLSocket) factory.createSocket();
             socket.connect(new InetSocketAddress(host, 443), 5000);
             socket.setSoTimeout(5000);
+            javax.net.ssl.SSLParameters sslParams = socket.getSSLParameters();
+            sslParams.setEndpointIdentificationAlgorithm("HTTPS");
+            socket.setSSLParameters(sslParams);
             socket.startHandshake();
 
             SSLSession session = socket.getSession();

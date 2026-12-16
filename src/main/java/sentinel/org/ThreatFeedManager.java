@@ -155,6 +155,10 @@ public final class ThreatFeedManager {
         });
     }
 
+    public static boolean isLoaded() {
+        return loadedFromDisk && !loadingFromDisk;
+    }
+
     public static synchronized void ensureLoaded(Context ctx) {
         if (loadedFromDisk || ctx == null) return;
         if (Looper.myLooper() == Looper.getMainLooper()) {

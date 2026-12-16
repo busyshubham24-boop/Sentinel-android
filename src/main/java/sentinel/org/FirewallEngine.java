@@ -459,7 +459,7 @@ public final class FirewallEngine {
 
     public static boolean wildcardMatches(String pattern, String domain) {
         if (pattern == null || domain == null || pattern.isEmpty() || domain.isEmpty()) return false;
-        if (pattern.startsWith("*.")) {
+        if (pattern.startsWith("*.") && !pattern.substring(2).contains("*")) {
             String base = pattern.substring(2);
             return domain.equals(base) || domain.endsWith("." + base);
         }
@@ -717,6 +717,33 @@ public final class FirewallEngine {
         recordAudit(ctx, "Manual", enabled
                 ? ("Wi-Fi Trigger ON: '" + wifiTriggerSsid + "' -> " + wifiTriggerProfileId)
                 : "Wi-Fi Trigger disabled");
+    }
+
+    /**
+     * Evaluates the configured Wi-Fi SSID trigger and switches the active DNS profile if matched (fixes SEN-003).
+     */
+    public static boolean applyWifiTriggerIfMatched(Context ctx, String currentSsid) {
+        if (ctx == null || currentSsid == null) return false;
+        ensureLoaded(ctx);
+        if (!wifiTriggerEnabled) return false;
+        String target;
+        String profId;
+        String currentProf;
+        synchronized (LOCK) {
+            target = wifiTriggerSsid == null ? "" : wifiTriggerSsid.trim();
+            profId = wifiTriggerProfileId;
+            currentProf = activeProfileId;
+        }
+        if (target.isEmpty() || profId == null || profId.isEmpty()) return false;
+        String cleanSsid = currentSsid.trim();
+        if (cleanSsid.length() >= 2 && cleanSsid.startsWith("\"") && cleanSsid.endsWith("\"")) {
+            cleanSsid = cleanSsid.substring(1, cleanSsid.length() - 1);
+        }
+        if (cleanSsid.equalsIgnoreCase(target) && !profId.equals(currentProf)) {
+            activateProfile(ctx, profId, "Wi-Fi (" + cleanSsid + ")");
+            return true;
+        }
+        return false;
     }
 
     /**

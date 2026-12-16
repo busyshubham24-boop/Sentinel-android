@@ -511,8 +511,13 @@ public final class BlockStore {
     // ==================== CONFIG ACCESSORS ====================
 
     public static boolean isWakeLockEnabled(Context ctx) {
-        // Permanent Termux-style keep-alive whenever Block Reach VPN is active
-        return true;
+        if (ctx != null) {
+            synchronized (CONFIG_LOCK) {
+                ensureConfigLoaded(ctx);
+                return cachedWakeLockEnabled;
+            }
+        }
+        return cachedWakeLockEnabled;
     }
 
     public static void setWakeLockEnabled(Context ctx, boolean enabled) {

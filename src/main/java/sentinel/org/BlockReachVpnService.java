@@ -246,6 +246,15 @@ public class BlockReachVpnService extends VpnService {
                     activeUnderlyingNetwork = network;
                     updateDnsFromNetwork(cm, network);
                     dnsCache.clear();
+                    evaluateWifiTriggerFromSystem();
+                }
+
+                @Override
+                public void onCapabilitiesChanged(Network network, NetworkCapabilities nc) {
+                    activeUnderlyingNetwork = network;
+                    if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                        evaluateWifiTriggerFromSystem();
+                    }
                 }
 
                 @Override
@@ -267,6 +276,19 @@ public class BlockReachVpnService extends VpnService {
         } catch (Throwable t) {
             CrashReporter.logBreadcrumb(this, "VPN NetworkCallback error: " + t.getClass().getSimpleName());
         }
+    }
+
+    private void evaluateWifiTriggerFromSystem() {
+        try {
+            if (!FirewallEngine.isWifiTriggerEnabled(this)) return;
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wm != null) {
+                android.net.wifi.WifiInfo info = wm.getConnectionInfo();
+                if (info != null && info.getSSID() != null) {
+                    FirewallEngine.applyWifiTriggerIfMatched(this, info.getSSID());
+                }
+            }
+        } catch (Throwable ignored) {}
     }
 
     private void unregisterUnderlyingNetworkTracker() {
@@ -535,13 +557,46 @@ public class BlockReachVpnService extends VpnService {
 
             builder.addAddress(VPN_ADDR_V4, 24);
             builder.addDnsServer(VPN_DNS_V4);
-            builder.addRoute(VPN_DNS_V4, 32);
 
+            boolean onWifi = false;
+            boolean onCellular = false;
             try {
-                builder.addAddress(VPN_ADDR_V6, 64);
-                builder.addDnsServer(VPN_DNS_V6);
-                builder.addRoute(VPN_DNS_V6, 128);
+                ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+                Network underlying = activeUnderlyingNetwork != null ? activeUnderlyingNetwork
+                        : (cm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? cm.getActiveNetwork() : null);
+                NetworkCapabilities nc = (cm != null && underlying != null) ? cm.getNetworkCapabilities(underlying) : null;
+                if (nc != null) {
+                    onWifi = nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+                    onCellular = nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR);
+                }
             } catch (Throwable ignored) {}
+
+            java.util.Set<String> blockedApps = FirewallEngine.getCurrentlyBlockedPackages(this, onWifi, onCellular);
+            blockedApps.remove(getPackageName());
+
+            if (!blockedApps.isEmpty()) {
+                // Full-route per-app sinkhole enforcement for blocked apps (fixes SEN-001).
+                builder.addRoute("0.0.0.0", 0);
+                try {
+                    builder.addAddress(VPN_ADDR_V6, 64);
+                    builder.addDnsServer(VPN_DNS_V6);
+                    builder.addRoute("::", 0);
+                } catch (Throwable ignored) {}
+                for (String pkg : blockedApps) {
+                    try { builder.addAllowedApplication(pkg); } catch (Throwable ignored) {}
+                }
+                CrashReporter.logBreadcrumb(this, "VPN Per-App Sinkhole Active (" + blockedApps.size() + " apps)");
+            } else {
+                builder.addRoute(VPN_DNS_V4, 32);
+                try {
+                    builder.addAddress(VPN_ADDR_V6, 64);
+                    builder.addDnsServer(VPN_DNS_V6);
+                    builder.addRoute(VPN_DNS_V6, 128);
+                } catch (Throwable ignored) {}
+                try {
+                    builder.addDisallowedApplication(getPackageName());
+                } catch (Throwable ignored) {}
+            }
 
             try { builder.allowFamily(OsConstants.AF_INET); } catch (Throwable ignored) {}
             try { builder.allowFamily(OsConstants.AF_INET6); } catch (Throwable ignored) {}
@@ -551,10 +606,6 @@ public class BlockReachVpnService extends VpnService {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 builder.setMetered(false);
             }
-
-            try {
-                builder.addDisallowedApplication(getPackageName());
-            } catch (Throwable ignored) {}
 
             ParcelFileDescriptor tun = builder.establish();
             if (sessionGen.get() != myGen) {
@@ -933,13 +984,27 @@ public class BlockReachVpnService extends VpnService {
     }
 
     static String parseDnsQname(byte[] pkt, int dnsOff, int dnsLen) {
+        if (pkt == null || dnsLen < 12 || dnsOff < 0 || dnsOff + dnsLen > pkt.length) return null;
         int pos = dnsOff + 12;
         int end = dnsOff + dnsLen;
         StringBuilder sb = new StringBuilder();
+        int jumps = 0;
         while (pos < end) {
             int labelLen = pkt[pos] & 0xFF;
             if (labelLen == 0) break;
-            if ((labelLen & 0xC0) != 0) break;
+            if ((labelLen & 0xC0) == 0xC0) {
+                // RFC 1035 compression pointer with bounded jump count (fixes SEN-004).
+                if (pos + 1 >= end || jumps >= 16) return null;
+                int ptr = dnsOff + (((labelLen & 0x3F) << 8) | (pkt[pos + 1] & 0xFF));
+                if (ptr < dnsOff || ptr >= end) return null;
+                pos = ptr;
+                jumps++;
+                continue;
+            }
+            if ((labelLen & 0xC0) != 0) {
+                // Reject reserved label types 0x40..0xBF (fixes SEN-004).
+                return null;
+            }
             pos++;
             if (pos + labelLen > end || sb.length() + labelLen > 255) return null;
             if (sb.length() > 0) sb.append('.');
@@ -952,6 +1017,7 @@ public class BlockReachVpnService extends VpnService {
     }
 
     static int parseDnsQtype(byte[] pkt, int dnsOff, int dnsLen) {
+        if (pkt == null || dnsLen < 12 || dnsOff < 0 || dnsOff + dnsLen > pkt.length) return -1;
         int pos = dnsOff + 12;
         int end = dnsOff + dnsLen;
         while (pos < end) {
@@ -960,9 +1026,13 @@ public class BlockReachVpnService extends VpnService {
                 pos++;
                 break;
             }
-            if ((labelLen & 0xC0) != 0) {
+            if ((labelLen & 0xC0) == 0xC0) {
                 pos += 2;
                 break;
+            }
+            if ((labelLen & 0xC0) != 0) {
+                // Reserved label types 0x40..0xBF are invalid (fixes SEN-004).
+                return -1;
             }
             pos += 1 + labelLen;
         }
@@ -973,7 +1043,7 @@ public class BlockReachVpnService extends VpnService {
     }
 
     static byte[] buildNxDomainResponse(byte[] req, int dnsOff, int dnsLen) {
-        if (req == null || dnsLen < 12 || dnsOff + dnsLen > req.length) return null;
+        if (req == null || dnsLen < 12 || dnsOff < 0 || dnsOff + dnsLen > req.length) return null;
         int pos = dnsOff + 12;
         int end = dnsOff + dnsLen;
         while (pos < end) {
@@ -982,9 +1052,12 @@ public class BlockReachVpnService extends VpnService {
                 pos++;
                 break;
             }
-            if ((labelLen & 0xC0) != 0) {
+            if ((labelLen & 0xC0) == 0xC0) {
                 pos += 2;
                 break;
+            }
+            if ((labelLen & 0xC0) != 0) {
+                return null;
             }
             pos += 1 + labelLen;
         }
@@ -993,8 +1066,10 @@ public class BlockReachVpnService extends VpnService {
 
         byte[] resp = new byte[outLen];
         System.arraycopy(req, dnsOff, resp, 0, outLen);
-        resp[2] = (byte) ((resp[2] | 0x80) & 0xFF);
+        // Set QR=1, clear TC=0, normalize QDCOUNT=1 (fixes SEN-008).
+        resp[2] = (byte) (((resp[2] & ~0x02) | 0x80) & 0xFF);
         resp[3] = (byte) 0x83;
+        resp[4] = 0; resp[5] = 1;
         resp[6] = 0; resp[7] = 0;
         resp[8] = 0; resp[9] = 0;
         resp[10] = 0; resp[11] = 0;
@@ -1133,13 +1208,8 @@ public class BlockReachVpnService extends VpnService {
     }
 
     static int ipv4Checksum(byte[] buf, int off, int len) {
-        long sum = 0;
-        for (int i = off; i < off + len; i += 2) {
-            int word = ((buf[i] & 0xFF) << 8) | (buf[i + 1] & 0xFF);
-            sum += word;
-            if ((sum & 0xFFFF0000L) != 0) sum = (sum & 0xFFFF) + (sum >> 16);
-        }
-        return (int) (~sum & 0xFFFF);
+        // Delegate to finishChecksum for odd-length safety (fixes SEN-014).
+        return finishChecksum(0, buf, off, len);
     }
 
     static int ipv4TransportChecksum(byte[] pkt, int srcOff, int dstOff, int proto, int payloadOff, int payloadLen) {

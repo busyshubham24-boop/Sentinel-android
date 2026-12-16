@@ -128,20 +128,24 @@ public final class DexDecompiler {
             int directMethods = readUleb128(data, pos);
             int virtualMethods = readUleb128(data, pos);
 
-            // Static & Instance Fields
+            // Static & Instance Fields (bounded against remaining buffer to prevent EOF OOM DoS — fixes SEN-005)
+            int maxFields = Math.max(0, Math.min(Math.max(0, staticFields) + Math.max(0, instanceFields), Math.max(0, data.length - pos[0])));
             int fieldIdx = 0;
-            for (int i = 0; i < staticFields + instanceFields; i++) {
+            for (int i = 0; i < maxFields; i++) {
+                if (pos[0] >= data.length) break;
                 if (i == staticFields) fieldIdx = 0;
                 fieldIdx += readUleb128(data, pos);
                 int fAccess = readUleb128(data, pos);
                 String fSig = (fieldIdx >= 0 && fieldIdx < fieldDefs.length) ? fieldDefs[fieldIdx] : ("field_" + fieldIdx);
                 sb.append("    ").append(formatAccess(fAccess)).append(fSig).append(";\n");
             }
-            if (staticFields + instanceFields > 0) sb.append("\n");
+            if (maxFields > 0) sb.append("\n");
 
-            // Direct & Virtual Methods with Dalvik Bytecode Disassembly
+            // Direct & Virtual Methods with Dalvik Bytecode Disassembly (bounded against remaining buffer)
+            int maxMethods = Math.max(0, Math.min(Math.max(0, directMethods) + Math.max(0, virtualMethods), Math.max(0, data.length - pos[0])));
             int methodIdx = 0;
-            for (int i = 0; i < directMethods + virtualMethods; i++) {
+            for (int i = 0; i < maxMethods; i++) {
+                if (pos[0] >= data.length) break;
                 if (i == directMethods) methodIdx = 0;
                 methodIdx += readUleb128(data, pos);
                 int mAccess = readUleb128(data, pos);
